@@ -48,7 +48,7 @@ Durante o desenvolvimento:
 xmake run redeschat
 ```
 
-Na entrega portátil, execute `./RedesChat-x86_64.run`. Alternativamente, extraia todo o ZIP e execute o launcher `./RedesChat`, ou use o AppImage. Caso o AppImage informe ausência de FUSE, execute `APPIMAGE_EXTRACT_AND_RUN=1 ./RedesChat-x86_64.AppImage`.
+Na entrega portátil, leve somente `RedesChat-x86_64.run` em um pendrive e execute `sh RedesChat-x86_64.run`. Esse comando não usa `sudo`, não instala nada e funciona mesmo quando o arquivo não possui permissão de execução. Alternativamente, extraia todo o ZIP e execute o launcher `./RedesChat`, ou use o AppImage. Caso o AppImage informe ausência de FUSE, execute `APPIMAGE_EXTRACT_AND_RUN=1 ./RedesChat-x86_64.AppImage`.
 
 O painel deve mostrar que o servidor está escutando em:
 

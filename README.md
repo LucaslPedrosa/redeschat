@@ -128,12 +128,13 @@ Na máquina de desenvolvimento, o comando requer `bwrap`, `curl` e `tar` e faz d
 - `dist/RedesChat-x86_64.AppImage`: AppImage para Linux x86_64.
 - `dist/RedesChat-linux-x86_64.zip`: diretório portátil compactado.
 
-Na máquina de destino não é necessário instalar Qt, Xmake ou bibliotecas XCB, nem acessar a internet. A opção mais direta é:
+Na máquina de destino não é necessário instalar Qt, Xmake ou bibliotecas XCB, nem acessar a internet. Se o laboratório bloquear downloads, leve somente o arquivo `.run` em um pendrive. Execute sem `sudo` e sem depender da permissão de execução do arquivo:
 
 ```bash
-chmod +x RedesChat-x86_64.run
-./RedesChat-x86_64.run
+sh RedesChat-x86_64.run
 ```
+
+Esse procedimento foi validado com o arquivo baixado da GitHub Release em um Ubuntu 22.04 base limpo, sem rede, `sudo` ou Xmake.
 
 O AppImage pode ser iniciado normalmente. Se a distribuição não fornecer FUSE, use o modo de extração integrado:
 
