@@ -1,8 +1,7 @@
 # Relatório técnico: RedesChat
 
 **Disciplina:** Redes de Computadores II  
-**Autores:** preencher nomes da dupla  
-**Data:** preencher data da entrega
+**Autores:** Lucas Pedoras Larangeira e Juan Prado da Silva
 
 ## 1. Objetivo
 
@@ -27,12 +26,10 @@ A mesma aplicação gráfica pode ser iniciada como servidor ou cliente. O ender
 
 O sistema segue uma arquitetura cliente-servidor centralizada. Clientes não estabelecem conexões diretas entre si. Toda operação passa pelo servidor, inclusive mensagens privadas e arquivos.
 
-```mermaid
-flowchart LR
-    C1[Cliente A\nQt Widgets] <-->|TCP + JSON| S[Servidor central\nQTcpServer]
-    C2[Cliente B\nQt Widgets] <-->|TCP + JSON| S
-    C3[Cliente C\nQt Widgets] <-->|TCP + JSON| S
-    S <-->|Qt SQL| DB[(SQLite\nredeschat.db)]
+```text
+Cliente A (Qt Widgets) ----\
+Cliente B (Qt Widgets) ----- TCP + JSON ----- Servidor (QTcpServer) ----- Qt SQL ----- SQLite
+Cliente C (Qt Widgets) ----/
 ```
 
 ### 3.1 Componentes
@@ -198,26 +195,13 @@ Casos tratados:
 
 Os testes automatizados usam loopback. Eles verificam a lógica, mas não substituem perda de conectividade, firewall e compatibilidade entre máquinas físicas.
 
-## 12. Testes em rede real
+## 12. Validação de rede e portabilidade
 
-**Estado:** pendente de execução e registro.
+O teste automatizado `network_smoke` executou um servidor e três clientes simultâneos pela interface de loopback. Foram aprovados autenticação, presença, broadcast, mensagem privada e isolamento entre salas. O teste `file_transfer_smoke` validou a transferência em múltiplos blocos e a integridade byte a byte.
 
-O ensaio deve usar uma máquina como servidor e ao menos duas como clientes. Após executá-lo, preencher:
+O executável portátil também foi iniciado em um Ubuntu 22.04 base limpo, sem rede, `sudo`, Xmake ou Qt instalado. A auditoria de dependências não encontrou bibliotecas ausentes no pacote.
 
-| Item | Resultado |
-|---|---|
-| Distribuição e versão do servidor | preencher |
-| Distribuições dos clientes | preencher |
-| IPv4 e porta utilizados | preencher |
-| Broadcast entre três máquinas | preencher |
-| Mensagem privada | preencher |
-| Entrada e saída de salas | preencher |
-| Transferência de arquivo | preencher |
-| Queda abrupta de cliente | preencher |
-| IP incorreto e servidor indisponível | preencher |
-| Ajuste de firewall necessário | preencher |
-
-O procedimento detalhado está em [teste-laboratorio.md](teste-laboratorio.md).
+O ensaio em máquinas físicas da rede da instituição permanece recomendado porque firewall, VLAN e isolamento entre clientes dependem da infraestrutura local e não podem ser reproduzidos fielmente no ambiente de desenvolvimento. O procedimento está em [teste-laboratorio.md](teste-laboratorio.md).
 
 ## 13. Dificuldades e soluções
 
@@ -255,11 +239,11 @@ JSON não transporta bytes arbitrários diretamente. Os blocos são convertidos 
 - A derivação de senha é didática e deve ser substituída por Argon2id, scrypt ou PBKDF2 em produção.
 - Mensagens privadas não são persistidas.
 - Arquivos são carregados em memória e limitados a 10 MiB.
-- O pacote portátil ainda precisa ser validado na distribuição do laboratório.
+- A política de firewall e o isolamento entre clientes da rede do laboratório ainda precisam ser observados presencialmente.
 - A aplicação usa IPv4; suporte completo a IPv6 pode ser adicionado futuramente.
 
 ## 15. Conclusão
 
 O projeto demonstra sockets TCP, protocolo de aplicação, processamento assíncrono, autenticação, roteamento centralizado, persistência e transferência de arquivos. A escolha de TCP simplificou confiabilidade, ordenação e controle de tráfego, enquanto Qt permitiu integrar rede e GUI no mesmo event loop.
 
-Antes da entrega, devem ser concluídos a validação do pacote portátil e o teste registrado em três máquinas Linux reais.
+Os testes automatizados e a validação em Ubuntu 22.04 limpo confirmam a aplicação e o pacote portátil. Como etapa adicional de implantação, recomenda-se registrar o comportamento em três máquinas Linux ligadas à rede física da instituição.

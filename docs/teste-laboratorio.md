@@ -6,6 +6,22 @@ Validar o RedesChat em uma rede local real com uma máquina Linux hospedando o s
 
 Os testes no WSL não substituem este roteiro. WSL2 normalmente utiliza NAT e uma interface virtual, enquanto o laboratório usará hosts Linux diretamente conectados à rede local.
 
+## Simular três computadores com o mesmo executável
+
+A reprodução mais fiel é criar três VMs Ubuntu x86_64 no VirtualBox, GNOME Boxes ou VMware e conectá-las à mesma rede virtual. A configuração da rede é feita pela interface do virtualizador no computador hospedeiro; dentro das VMs não execute instalação nem comando administrativo.
+
+1. Use uma imagem compatível com Ubuntu 22.04 ou mais recente e instalação com interface gráfica.
+2. Configure os três adaptadores no mesmo modo **Rede interna**. Se precisar copiar o arquivo pela rede, use temporariamente NAT, copie o arquivo e depois volte para **Rede interna**.
+3. Copie exatamente o mesmo `RedesChat-x86_64.run` para as três VMs.
+4. Em cada VM, marque o arquivo como executável com `chmod +x RedesChat-x86_64.run` e abra com `./RedesChat-x86_64.run`. Esse comando não exige `sudo`.
+5. Na primeira VM, escolha **Hospedar servidor** e a porta `5050`.
+6. Descubra o IPv4 mostrado por `ip -brief address`, que não requer privilégios.
+7. Nas outras duas VMs, escolha **Entrar como cliente** e informe esse IPv4 e a porta `5050`.
+8. Cadastre três usuários e valide mensagens gerais, privadas e transferência de arquivo.
+9. Desligue e ligue novamente as VMs e repita usando o mesmo `.run` para confirmar que nenhum pacote instalado acidentalmente era necessário.
+
+É o mesmo arquivo nas três máquinas; o papel de servidor ou cliente é escolhido na primeira tela. O pacote inclui Qt, plugins gráficos, driver SQLite e bibliotecas auxiliares. Ele executa como o usuário comum e não usa `sudo`, gerenciador de pacotes ou internet. Não existe simulação capaz de garantir 100% uma rede física desconhecida: uma VLAN que bloqueie comunicação entre computadores só pode ser identificada no laboratório. A aplicação em si não precisa de privilégios; se a política de rede bloquear conexões, isso precisa ser resolvido pelo responsável pelo laboratório, não elevando o programa.
+
 ## 1. Registrar o ambiente
 
 Execute em cada máquina:
@@ -48,7 +64,7 @@ Durante o desenvolvimento:
 xmake run redeschat
 ```
 
-Na entrega portátil, leve somente `RedesChat-x86_64.run` em um pendrive e execute `sh RedesChat-x86_64.run`. Esse comando não usa `sudo`, não instala nada e funciona mesmo quando o arquivo não possui permissão de execução. Alternativamente, extraia todo o ZIP e execute o launcher `./RedesChat`, ou use o AppImage. Caso o AppImage informe ausência de FUSE, execute `APPIMAGE_EXTRACT_AND_RUN=1 ./RedesChat-x86_64.AppImage`.
+Na entrega portátil, leve somente `RedesChat-x86_64.run` em um pendrive. Marque-o como executável com `chmod +x RedesChat-x86_64.run` e abra com `./RedesChat-x86_64.run`. Esses comandos não usam `sudo` nem instalam nada. Para uma máquina Ubuntu limpa, prefira o `.run` ao AppImage porque ele também não depende de FUSE.
 
 O painel deve mostrar que o servidor está escutando em:
 
@@ -66,35 +82,7 @@ Procure uma entrada com `0.0.0.0:5050` ou `*:5050`.
 
 ## 4. Verificar o firewall
 
-Primeiro tente conectar sem alterar o firewall. Se a porta estiver bloqueada, identifique o gerenciador usado pela distribuição.
-
-### UFW
-
-```bash
-sudo ufw status
-sudo ufw allow 5050/tcp
-```
-
-Depois da apresentação, a regra pode ser removida com:
-
-```bash
-sudo ufw delete allow 5050/tcp
-```
-
-### firewalld
-
-```bash
-sudo firewall-cmd --state
-sudo firewall-cmd --add-port=5050/tcp
-```
-
-A regra anterior é temporária e desaparece ao reiniciar ou recarregar o firewalld. Se for necessário removê-la manualmente:
-
-```bash
-sudo firewall-cmd --remove-port=5050/tcp
-```
-
-Não desative todo o firewall. Libere somente a porta TCP utilizada pelo trabalho e apenas com autorização do laboratório.
+Tente conectar sem alterar o firewall. O RedesChat não tenta modificar regras e não precisa de privilégio administrativo. Se a porta `5050` estiver bloqueada pela configuração da máquina ou da rede, peça ao responsável pelo laboratório para autorizar a porta TCP; não execute o programa como administrador e não desative o firewall.
 
 ## 5. Testar alcance da porta
 

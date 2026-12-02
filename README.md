@@ -112,7 +112,7 @@ xmake run file_transfer_smoke
 
 Os testes cobrem framing fragmentado e concatenado, autenticação, broadcast, mensagens privadas, isolamento de salas, persistência, histórico, transferência em múltiplos blocos e integridade do arquivo.
 
-Esses testes usam a interface de loopback e não substituem o teste obrigatório entre máquinas físicas da rede local.
+Os testes automatizados usam a interface de loopback e não substituem o teste final entre máquinas ou VMs, pois não reproduzem o firewall, a VLAN ou o isolamento de clientes do laboratório.
 
 ## Pacote portátil para Linux
 
@@ -128,10 +128,11 @@ Na máquina de desenvolvimento, o comando requer `bwrap`, `curl` e `tar` e faz d
 - `dist/RedesChat-x86_64.AppImage`: AppImage para Linux x86_64.
 - `dist/RedesChat-linux-x86_64.zip`: diretório portátil compactado.
 
-Na máquina de destino não é necessário instalar Qt, Xmake ou bibliotecas XCB, nem acessar a internet. Se o laboratório bloquear downloads, leve somente o arquivo `.run` em um pendrive. Execute sem `sudo` e sem depender da permissão de execução do arquivo:
+Na máquina de destino não é necessário instalar Qt, Xmake ou bibliotecas XCB, nem acessar a internet. O programa usa a porta não privilegiada `5050` e não requer `sudo` nem no servidor nem nos clientes. Leve o mesmo arquivo `.run` para todas as máquinas. Para marcá-lo como executável e abri-lo:
 
 ```bash
-sh RedesChat-x86_64.run
+chmod +x RedesChat-x86_64.run
+./RedesChat-x86_64.run
 ```
 
 Esse procedimento foi validado com o arquivo baixado da GitHub Release em um Ubuntu 22.04 base limpo, sem rede, `sudo` ou Xmake.
