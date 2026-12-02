@@ -36,6 +36,8 @@ int main(int argc, char *argv[])
     QString error;
     bool senderCompleted = false;
     bool recipientCompleted = false;
+    bool refusalVerified = false;
+    int offersReceived = 0;
 
     if (!server.start(0, &error)) {
         std::cerr << error.toStdString() << '\n';
@@ -55,18 +57,26 @@ int main(int argc, char *argv[])
         application.exit(0);
     };
 
-    sender.setProtocolHandler([&] { sender.registerAccount("alice", ""); });
+    sender.setProtocolHandler([&] { sender.registerAccount("alice", "senha-alice"); });
     sender.setAuthenticationHandler([&](bool success, const QString &, const QString &) {
         if (success) {
             recipient.connectToServer("127.0.0.1", server.port());
         }
     });
     sender.setFileResultHandler([&](bool success, const QString &) {
-        senderCompleted = success;
+        if (!success && !refusalVerified) {
+            refusalVerified = true;
+            if (!sender.offerFile("bob", sourcePath, &error)) {
+                std::cerr << error.toStdString() << '\n';
+                application.exit(1);
+            }
+            return;
+        }
+        senderCompleted = success && refusalVerified;
         finish();
     });
 
-    recipient.setProtocolHandler([&] { recipient.registerAccount("bob", ""); });
+    recipient.setProtocolHandler([&] { recipient.registerAccount("bob", "senha-bob"); });
     recipient.setAuthenticationHandler([&](bool success, const QString &, const QString &) {
         if (success && !sender.offerFile("bob", sourcePath, &error)) {
             std::cerr << error.toStdString() << '\n';
@@ -75,7 +85,9 @@ int main(int argc, char *argv[])
     });
     recipient.setFileOfferHandler(
         [&](const QString &transferId, const QString &, const QString &, qint64) {
-            recipient.respondToFile(transferId, true, destinationPath);
+            ++offersReceived;
+            recipient.respondToFile(
+                transferId, offersReceived > 1, offersReceived > 1 ? destinationPath : QString{});
         });
     recipient.setFileResultHandler([&](bool success, const QString &) {
         recipientCompleted = success;

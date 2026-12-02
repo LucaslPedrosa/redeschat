@@ -19,8 +19,10 @@ int main(int argc, char *argv[])
     ChatClient firstClient;
     ChatClient secondClient;
     ChatClient thirdClient;
+    const QString serverHost = qEnvironmentVariable("REDESCHAT_TEST_HOST", "127.0.0.1");
     QString errorMessage;
     bool firstAuthenticated = false;
+    bool reauthenticationRejected = false;
     bool duplicateRejected = false;
     bool secondAuthenticated = false;
     bool userListReceived = false;
@@ -37,6 +39,11 @@ int main(int argc, char *argv[])
     bool roomIsolationVerified = false;
     bool secondLeftRoom = false;
     bool roomMessageSent = false;
+    bool thirdDisconnectStarted = false;
+    bool thirdLeft = false;
+    bool shutdownStarted = false;
+    bool firstDisconnected = false;
+    bool secondDisconnected = false;
 
     if (!server.start(0, &errorMessage)) {
         std::cerr << "Falha ao iniciar servidor: " << errorMessage.toStdString() << '\n';
@@ -51,15 +58,31 @@ int main(int argc, char *argv[])
                   << " general=" << broadcastReceived << " private=" << privateReceived
                   << privateEchoed << offlineRejected << " rooms=" << firstJoinedRoom
                   << secondJoinedRoom << roomMessageReceived << roomIsolationVerified
-                  << secondLeftRoom << '\n';
+                  << secondLeftRoom << " reauth=" << reauthenticationRejected
+                  << " disconnect=" << thirdLeft << firstDisconnected << secondDisconnected << '\n';
         application.exit(1);
     });
 
     const auto finishWhenComplete = [&] {
-        if (firstAuthenticated && duplicateRejected && secondAuthenticated
+        const bool functionalChecksComplete = firstAuthenticated && reauthenticationRejected
+            && duplicateRejected && secondAuthenticated
             && userListReceived && broadcastReceived && privateReceived
             && privateEchoed && offlineRejected && roomMessageReceived
-            && roomIsolationVerified && secondLeftRoom && historyReceived) {
+            && roomIsolationVerified && secondLeftRoom && historyReceived;
+        if (!functionalChecksComplete) {
+            return;
+        }
+        if (!thirdDisconnectStarted) {
+            thirdDisconnectStarted = true;
+            thirdClient.disconnectFromServer();
+            return;
+        }
+        if (thirdLeft && !shutdownStarted) {
+            shutdownStarted = true;
+            QTimer::singleShot(0, &application, [&] { server.stop(); });
+            return;
+        }
+        if (thirdLeft && firstDisconnected && secondDisconnected) {
             application.exit(0);
         }
     };
@@ -72,16 +95,31 @@ int main(int argc, char *argv[])
     };
 
     firstClient.setProtocolHandler([&] {
-        firstClient.registerAccount("alice", "");
+        firstClient.registerAccount("alice", "senha-alice");
     });
     firstClient.setAuthenticationHandler(
         [&](bool success, const QString &, const QString &) {
-            firstAuthenticated = success;
-            if (success) {
-                secondClient.connectToServer("127.0.0.1", server.port());
+            if (success && !firstAuthenticated) {
+                firstAuthenticated = true;
+                firstClient.login("alice", "senha-alice");
+            } else if (!success && firstAuthenticated) {
+                reauthenticationRejected = true;
+                secondClient.connectToServer(serverHost, server.port());
             }
             finishWhenComplete();
         });
+    firstClient.setPresenceHandler([&](const QString &username, bool joined) {
+        if (username == "carol" && !joined) {
+            thirdLeft = true;
+            finishWhenComplete();
+        }
+    });
+    firstClient.setStatusHandler([&](const QString &status) {
+        if (shutdownStarted && status == "Desconectado do servidor") {
+            firstDisconnected = true;
+            finishWhenComplete();
+        }
+    });
     firstClient.setUserListHandler([&](const QStringList &users) {
         userListReceived = userListReceived
                            || (users.contains("alice") && users.contains("bob"));
@@ -124,7 +162,7 @@ int main(int argc, char *argv[])
                 secondClient.sendPrivateMessage("alice", "segredo");
                 secondClient.sendPrivateMessage("dave", "offline");
                 secondClient.createRoom("jogos");
-                thirdClient.connectToServer("127.0.0.1", server.port());
+                thirdClient.connectToServer(serverHost, server.port());
             }
             finishWhenComplete();
         });
@@ -137,6 +175,12 @@ int main(int argc, char *argv[])
     secondClient.setPrivateMessageResultHandler([&](bool success, const QString &message) {
         offlineRejected = !success && message.contains("dave");
         finishWhenComplete();
+    });
+    secondClient.setStatusHandler([&](const QString &status) {
+        if (shutdownStarted && status == "Desconectado do servidor") {
+            secondDisconnected = true;
+            finishWhenComplete();
+        }
     });
     secondClient.setRoomMembershipHandler([&](const QString &room, bool joined) {
         if (room != "jogos") {
@@ -162,7 +206,7 @@ int main(int argc, char *argv[])
         });
 
     thirdClient.setProtocolHandler([&] {
-        thirdClient.registerAccount("carol", "");
+        thirdClient.registerAccount("carol", "senha-carol");
     });
     thirdClient.setAuthenticationHandler(
         [&](bool success, const QString &, const QString &) {
@@ -181,6 +225,6 @@ int main(int argc, char *argv[])
         });
 
     timeout.start(5000);
-    firstClient.connectToServer("127.0.0.1", server.port());
+    firstClient.connectToServer(serverHost, server.port());
     return application.exec();
 }

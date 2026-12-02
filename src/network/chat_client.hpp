@@ -89,6 +89,7 @@ private:
     QTcpSocket *socket_;
     QTimer *connectionTimer_;
     QByteArray receiveBuffer_;
+    bool protocolReady_ = false;
     StatusHandler statusHandler_;
     ConnectionHandler connectionHandler_;
     ProtocolHandler protocolHandler_;

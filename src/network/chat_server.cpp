@@ -56,6 +56,7 @@ void ChatServer::stop()
     server_->close();
     const auto clients = clients_.keys();
     clients_.clear();
+    transfers_.clear();
     for (auto &members : rooms_) {
         members.clear();
     }
@@ -204,6 +205,14 @@ void ChatServer::handleMessage(
         return;
     }
 
+    if ((type == "register" || type == "login") && !iterator.value().username.isEmpty()) {
+        sendMessage(client, {
+                                {"type", type == "register" ? "register_result" : "login_result"},
+                                {"success", false},
+                                {"message", "Esta sessão já está autenticada"},
+                            });
+        return;
+    }
     if (type == "register") {
         handleRegister(client, message, peer);
         return;
@@ -291,6 +300,14 @@ void ChatServer::handleRegister(
                             });
         return;
     }
+    if (password.isEmpty()) {
+        sendMessage(client, {
+                                {"type", "register_result"},
+                                {"success", false},
+                                {"message", "A senha não pode ser vazia"},
+                            });
+        return;
+    }
     if (database_.accountExists(username)) {
         sendMessage(client, {
                                 {"type", "register_result"},
@@ -326,7 +343,9 @@ void ChatServer::handleLogin(
     const QString password = message.value("password").toString();
     QString failure;
 
-    if (!database_.verifyPassword(username, password)) {
+    if (username.isEmpty() || password.isEmpty()) {
+        failure = "Informe apelido e senha";
+    } else if (!database_.verifyPassword(username, password)) {
         failure = "Apelido ou senha incorretos";
     } else if (usernameIsOnline(username)) {
         failure = "Este usuário já está conectado";
@@ -590,7 +609,7 @@ void ChatServer::handleFileOffer(QTcpSocket *client, const QJsonObject &message)
         return;
     }
 
-    transfers_.insert(transferId, {client, recipient, name, size, 0});
+    transfers_.insert(transferId, {client, recipient, name, size, 0, false});
     sendMessage(recipient, {
                                {"type", "file_offer"},
                                {"transferId", transferId},
@@ -612,6 +631,7 @@ void ChatServer::handleFileResponse(QTcpSocket *client, const QJsonObject &messa
     }
 
     const bool accepted = message.value("accepted").toBool();
+    iterator->accepted = accepted;
     sendMessage(iterator->sender, {
                                       {"type", "file_response"},
                                       {"transferId", transferId},
@@ -628,6 +648,16 @@ void ChatServer::handleFileChunk(QTcpSocket *client, const QJsonObject &message)
     const QString transferId = message.value("transferId").toString();
     auto iterator = transfers_.find(transferId);
     if (iterator == transfers_.end() || iterator->sender != client) {
+        return;
+    }
+    if (!iterator->accepted) {
+        const QJsonObject failure{{"type", "file_result"},
+                                  {"transferId", transferId},
+                                  {"success", false},
+                                  {"message", "Transferência iniciada antes do aceite"}};
+        sendMessage(client, failure);
+        sendMessage(iterator->recipient, failure);
+        transfers_.erase(iterator);
         return;
     }
 
@@ -662,10 +692,22 @@ void ChatServer::handleFileComplete(QTcpSocket *client, const QJsonObject &messa
     if (iterator == transfers_.end() || iterator->sender != client) {
         return;
     }
+    if (!iterator->accepted) {
+        const QJsonObject failure{{"type", "file_result"},
+                                  {"transferId", transferId},
+                                  {"success", false},
+                                  {"message", "Transferência concluída antes do aceite"}};
+        sendMessage(client, failure);
+        sendMessage(iterator->recipient, failure);
+        transfers_.erase(iterator);
+        return;
+    }
 
     if (iterator->received != iterator->size) {
         sendMessage(client, {{"type", "file_result"}, {"transferId", transferId},
                              {"success", false}, {"message", "Tamanho recebido incorreto"}});
+        sendMessage(iterator->recipient, {{"type", "file_result"}, {"transferId", transferId},
+                                          {"success", false}, {"message", "Tamanho recebido incorreto"}});
         transfers_.erase(iterator);
         return;
     }

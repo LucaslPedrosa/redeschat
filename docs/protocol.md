@@ -79,6 +79,37 @@ Antes do handshake, apenas `hello` é aceito. Depois do handshake, são aceitos 
 
 O tipo `general_message` ainda é aceito pelo servidor e usado por testes de compatibilidade. A GUI atual trata `geral` como uma sala normal e envia `room_message` com `room` igual a `geral`.
 
+## Estrutura dos campos
+
+Todo payload é um objeto JSON e possui o campo textual `type`. Strings usam UTF-8, decisões usam booleanos JSON, tamanhos e offsets usam números inteiros e listas usam arrays.
+
+| Tipo | Campos obrigatórios além de `type` |
+|---|---|
+| `hello`, `hello_ack` | `protocolVersion` inteiro |
+| `register`, `login` | `username`, `password` strings |
+| `register_result`, `login_result` | `success` booleano, `message`; `username` no sucesso |
+| `error` | `code`, `message` |
+| `user_list` | `users` array de strings |
+| `user_joined`, `user_left` | `username` |
+| `private_message` C→S | `recipient`, `text` |
+| `private_message` S→C | `sender`, `recipient`, `text`, `timestamp` |
+| `create_room`, `join_room`, `leave_room` | `room` |
+| `room_list` | `rooms` array de strings |
+| `room_joined`, `room_left` | `room`; `created` é opcional em `room_joined` |
+| `room_result` | `success`, `message` |
+| `room_user_joined`, `room_user_left` | `room`, `username` |
+| `room_message` C→S | `room`, `text` |
+| `room_message` S→C | `room`, `sender`, `text`, `timestamp` |
+| `room_history` | `room`, `messages` array de `{sender,text,timestamp}` |
+| `file_offer` C→S | `transferId`, `recipient`, `name`, `size`, `sha256` |
+| `file_offer` S→C | `transferId`, `sender`, `name`, `size`, `sha256` |
+| `file_response` | `transferId`, `accepted`; servidor acrescenta `message` |
+| `file_chunk` | `transferId`, `offset`, `data` Base64 |
+| `file_complete` | `transferId` |
+| `file_result` | `transferId`, `success`, `message` |
+
+Timestamps são criados pelo servidor em UTC no formato ISO 8601. O servidor ignora identidade de remetente fornecida pelo cliente e usa a sessão autenticada. A versão 1 aplica o limite global de 1 MiB por frame e 10 MiB por arquivo, sem limites individuais adicionais para as strings.
+
 ## Handshake
 
 Cliente:
@@ -116,7 +147,7 @@ Respostas:
 }
 ```
 
-`login_result` possui a mesma estrutura. O apelido não pode ser vazio, é sensível a maiúsculas e não pode estar conectado em duas sessões simultâneas. A senha pode ser vazia por decisão de escopo do projeto.
+`login_result` possui a mesma estrutura. Apelido e senha não podem ser vazios, o apelido é sensível a maiúsculas e não pode estar conectado em duas sessões simultâneas. Depois da autenticação, a mesma sessão não pode executar novo cadastro ou login.
 
 ## Usuários e presença
 
@@ -249,6 +280,8 @@ Bloco:
 ```
 
 O servidor valida a identidade do remetente, o destinatário, offsets e tamanho acumulado. O destinatário só grava após validar tamanho e hash. Recusa, erro de bloco ou desconexão cancela a transferência.
+
+O servidor rejeita blocos enviados antes do aceite. O `file_result` de sucesso recebido pelo remetente confirma que o servidor recebeu e encaminhou o tamanho declarado; a validação de SHA-256 e a gravação são concluídas localmente pelo destinatário e exibidas na interface dele.
 
 ## Persistência
 

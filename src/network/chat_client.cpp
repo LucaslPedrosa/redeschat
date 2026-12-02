@@ -27,6 +27,7 @@ ChatClient::ChatClient(QObject *parent)
 
     connect(socket_, &QTcpSocket::connected, this, [this] {
         connectionTimer_->stop();
+        protocolReady_ = false;
         if (statusHandler_) {
             statusHandler_(QString("TCP conectado a %1:%2; negociando protocolo...")
                                .arg(socket_->peerAddress().toString())
@@ -48,6 +49,7 @@ ChatClient::ChatClient(QObject *parent)
     connect(socket_, &QTcpSocket::disconnected, this, [this] {
         connectionTimer_->stop();
         receiveBuffer_.clear();
+        protocolReady_ = false;
         outgoingFiles_.clear();
         incomingFiles_.clear();
         if (statusHandler_) {
@@ -85,6 +87,7 @@ ChatClient::ChatClient(QObject *parent)
 void ChatClient::connectToServer(const QString &host, quint16 port)
 {
     socket_->abort();
+    protocolReady_ = false;
     if (statusHandler_) {
         statusHandler_(QString("Conectando a %1:%2...").arg(host).arg(port));
     }
@@ -335,13 +338,35 @@ void ChatClient::processIncomingMessages()
 
         const QString type = message.value("type").toString();
         if (type == "hello_ack") {
+            if (protocolReady_) {
+                if (statusHandler_) {
+                    statusHandler_("Resposta de handshake duplicada");
+                }
+                socket_->disconnectFromHost();
+                return;
+            }
+            const int version = message.value("protocolVersion").toInt(-1);
+            if (version != MessageProtocol::currentVersion) {
+                if (statusHandler_) {
+                    statusHandler_("Versão de protocolo incompatível na resposta do servidor");
+                }
+                socket_->disconnectFromHost();
+                return;
+            }
+            protocolReady_ = true;
             if (statusHandler_) {
                 statusHandler_(QString("Protocolo v%1 confirmado; conexão pronta")
-                                   .arg(message.value("protocolVersion").toInt()));
+                                   .arg(version));
             }
             if (protocolHandler_) {
                 protocolHandler_();
             }
+        } else if (!protocolReady_ && type != "error") {
+            if (statusHandler_) {
+                statusHandler_("Resposta recebida antes da conclusão do handshake");
+            }
+            socket_->disconnectFromHost();
+            return;
         } else if (type == "register_result" || type == "login_result") {
             if (authenticationHandler_) {
                 authenticationHandler_(

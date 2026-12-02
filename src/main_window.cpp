@@ -560,7 +560,7 @@ QWidget *MainWindow::createAuthenticationPage()
 
     pageLayout->addWidget(createTitle("Identificação"));
     pageLayout->addWidget(createDescription(
-        "Entre com uma conta existente ou crie uma nova. A senha pode ser vazia."));
+        "Entre com uma conta existente ou crie uma nova usando apelido e senha."));
 
     auto *card = new QFrame;
     card->setObjectName("card");
@@ -571,7 +571,7 @@ QWidget *MainWindow::createAuthenticationPage()
     username_ = new QLineEdit;
     username_->setPlaceholderText("Apelido");
     password_ = new QLineEdit;
-    password_->setPlaceholderText("Senha opcional");
+    password_->setPlaceholderText("Senha");
     password_->setEchoMode(QLineEdit::Password);
     cardLayout->addRow("Apelido", username_);
     cardLayout->addRow("Senha", password_);
@@ -636,6 +636,11 @@ void MainWindow::authenticate(bool createAccount)
     if (username.isEmpty()) {
         authenticationStatus_->setText("O apelido não pode ser vazio");
         username_->setFocus();
+        return;
+    }
+    if (password_->text().isEmpty()) {
+        authenticationStatus_->setText("A senha não pode ser vazia");
+        password_->setFocus();
         return;
     }
 

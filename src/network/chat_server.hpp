@@ -26,6 +26,7 @@ struct FileTransfer {
     QString name;
     qint64 size = 0;
     qint64 received = 0;
+    bool accepted = false;
 };
 
 class ChatServer final : public QObject
